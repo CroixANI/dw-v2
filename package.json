@@ -1,0 +1,16 @@
+{
+  "name": "dw-v2-tooling",
+  "private": true,
+  "description": "Repository dev tooling (OpenSpec CLI) for dw-v2",
+  "engines": {
+    "node": ">=22.20.0"
+  },
+  "scripts": {
+    "openspec": "openspec",
+    "openspec:validate": "openspec validate --all",
+    "openspec:update": "openspec update"
+  },
+  "devDependencies": {
+    "@fission-ai/openspec": "^2.4.1"
+  }
+}
