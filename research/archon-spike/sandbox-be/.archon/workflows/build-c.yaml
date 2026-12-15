@@ -1,0 +1,38 @@
+name: build-c
+description: build from a spec.json written by an interactive session; yes/no before PR
+provider: claude
+model: haiku
+inputs:
+  spec: { required: true }
+nodes:
+  # First node: parse the spec and let Archon validate it against the schema.
+  - id: spec
+    runtime: bun
+    script: |
+      console.log(JSON.stringify(JSON.parse(process.env.INPUTS_SPEC)));
+    output_format:
+      type: object
+      properties:
+        title: { type: string }
+        summary: { type: string }
+        acceptance: { type: array, items: { type: string }, minItems: 1 }
+      required: [title, summary, acceptance]
+      additionalProperties: false
+  - id: build
+    depends_on: [spec]
+    allowed_tools: []
+    prompt: |
+      In one sentence, say how you would implement this: $spec.output
+  - id: confirm
+    depends_on: [build]
+    wait:
+      attention: "Create the PR for '$spec.output.title'?"
+      form: approval
+  - id: rejected
+    depends_on: [confirm]
+    when: "$confirm.output.decision == 'reject'"
+    cancel: PR not approved
+  - id: create-pr
+    depends_on: [confirm]
+    when: "$confirm.output.decision == 'approve'"
+    bash: echo "would create PR now"

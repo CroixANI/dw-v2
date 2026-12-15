@@ -1,0 +1,14 @@
+name: use-block
+description: compose the custom block and branch on its outcome
+nodes:
+  - id: check
+    include: diff-stats
+    with: { base: HEAD~1 }
+  - id: on-changed
+    depends_on: [check]
+    when: "$check.output.outcome == 'changed'"
+    bash: echo changed
+  - id: on-clean
+    depends_on: [check]
+    when: "$check.output.outcome == 'clean'"
+    bash: echo clean

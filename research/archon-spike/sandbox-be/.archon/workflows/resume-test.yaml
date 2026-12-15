@@ -1,0 +1,19 @@
+name: resume-test
+description: kill mid-run, then resume
+nodes:
+  - id: a
+    bash: echo a >> /private/tmp/claude-501/s/456308445427/scratchpad/resume.log
+  - id: loop
+    depends_on: [a]
+    loop_group:
+      max_iterations: 3
+      until_bash: 'test $(grep -cx step2 /private/tmp/claude-501/s/456308445427/scratchpad/resume.log) -ge 2'
+      nodes:
+        - id: step1
+          bash: echo step1 >> /private/tmp/claude-501/s/456308445427/scratchpad/resume.log
+        - id: step2
+          depends_on: [step1]
+          bash: echo step2-start >> /private/tmp/claude-501/s/456308445427/scratchpad/resume.log; if [ $(grep -c step2-start /private/tmp/claude-501/s/456308445427/scratchpad/resume.log) = 2 ]; then sleep 30; fi; echo step2 >> /private/tmp/claude-501/s/456308445427/scratchpad/resume.log
+  - id: z
+    depends_on: [loop]
+    bash: echo z >> /private/tmp/claude-501/s/456308445427/scratchpad/resume.log

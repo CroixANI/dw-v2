@@ -1,0 +1,28 @@
+name: repo-task
+description: one task in one repo worktree (stand-in for implement/review; no LLM)
+inputs:
+  task: { required: true }
+  upstream: { required: true }
+returns: report
+nodes:
+  - id: report
+    runtime: bun
+    script: |
+      const t = JSON.parse(process.env.INPUTS_TASK);
+      const up = JSON.parse(process.env.INPUTS_UPSTREAM);
+      const sh = (c) => Bun.spawnSync(['sh', '-c', c]).stdout.toString().trim();
+      const start = Date.now();
+      const sawUpstream = up.map(u => ({ id: u.id, fileVisible: sh(`test -f ${u.id}.txt && echo yes || echo no`) }));
+      await Bun.sleep(4000);
+      sh(`echo ${t.id} > ${t.id}.txt && git add ${t.id}.txt && git commit -qm ${t.id}`);
+      console.log(JSON.stringify({ id: t.id, repo: t.repo, cwd: process.cwd(), sawUpstream, start, end: Date.now() }));
+    output_format:
+      type: object
+      properties:
+        id: { type: string }
+        repo: { type: string }
+        cwd: { type: string }
+        sawUpstream: { type: array, items: { type: object } }
+        start: { type: number }
+        end: { type: number }
+      required: [id, repo, cwd, sawUpstream, start, end]

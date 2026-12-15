@@ -1,0 +1,16 @@
+name: diff-stats
+description: reusable custom block
+inputs:
+  base: { default: HEAD }
+returns: stats
+nodes:
+  - id: stats
+    script: diff-stats
+    runtime: bun
+    with: { base: $INPUTS.base }
+    output_format:
+      type: object
+      properties:
+        outcome: { type: string, enum: [changed, clean] }
+        files: { type: array, items: { type: string } }
+      required: [outcome, files]

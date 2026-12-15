@@ -1,0 +1,51 @@
+name: gates
+description: grill loop (questions -> answers -> more or done), then yes/no before PR
+provider: claude
+model: haiku
+nodes:
+  - id: grill
+    loop_group:
+      max_iterations: 4
+      until_bash: 'o=$ask.output.outcome; [ "$o" = ready ]'
+      nodes:
+        - id: ask
+          allowed_tools: []
+          prompt: |
+            You are collecting requirements for: $ARGUMENTS
+            Latest answers from the user (empty on the first turn): $LOOP_PREV.answers.output.text
+            If you lack answers, return outcome=need_answers with 2 short questions.
+            Once your questions have been answered, return outcome=ready, questions=[] and
+            a one-sentence spec.
+          output_format:
+            type: object
+            properties:
+              outcome: { type: string, enum: [need_answers, ready] }
+              questions:
+                type: array
+                items:
+                  type: object
+                  properties: { id: { type: string }, text: { type: string } }
+                  required: [id, text]
+                  additionalProperties: false
+              spec: { type: string }
+            required: [outcome, questions, spec]
+            additionalProperties: false
+        - id: answers
+          depends_on: [ask]
+          when: "$ask.output.outcome == 'need_answers'"
+          wait:
+            attention: "$ask.output.questions"
+            form: message
+  - id: confirm
+    depends_on: [grill]
+    wait:
+      attention: "Create the PR? Spec: $grill.output.spec"
+      form: approval
+  - id: rejected
+    depends_on: [confirm]
+    when: "$confirm.output.decision == 'reject'"
+    cancel: PR not approved
+  - id: create-pr
+    depends_on: [confirm]
+    when: "$confirm.output.decision == 'approve'"
+    bash: echo "would create PR now"

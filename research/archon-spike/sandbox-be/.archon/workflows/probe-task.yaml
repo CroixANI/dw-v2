@@ -1,0 +1,7 @@
+name: probe-task
+description: one task, records where and when it ran (no LLM)
+nodes:
+  - id: work
+    bash: |
+      s=$(date +%s); sleep 5
+      echo "item=$ARGUMENTS repo=$(basename $(git rev-parse --git-common-dir | xargs dirname)) cwd=$PWD branch=$(git branch --show-current) start=$s end=$(date +%s)"
