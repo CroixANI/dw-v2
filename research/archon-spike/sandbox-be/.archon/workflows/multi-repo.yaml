@@ -1,0 +1,25 @@
+name: multi-repo
+description: split -> per-repo task DAG (parallel unless dependent) -> join
+nodes:
+  - id: split
+    # stand-in for an AI split node with output_format
+    bash: |
+      printf '%s' '[{"id":"be-api","repo":"be","prompt":"add api","depends_on":[]},{"id":"fe-ui","repo":"fe","prompt":"add ui","depends_on":[]},{"id":"be-docs","repo":"be","prompt":"document api","depends_on":["be-api"]},{"id":"fe-wire","repo":"fe","prompt":"call api","depends_on":["be-api","fe-ui"]}]'
+  - id: run-tasks
+    depends_on: [split]
+    script: repo-dag
+    runtime: bun
+    with:
+      tasks: $split.output
+      repos: '{"be":"/path/to/sandbox-be","fe":"/path/to/sandbox-fe"}'
+      child: repo-task
+    output_format:
+      type: object
+      properties:
+        outcome: { type: string, enum: [all_done, some_failed] }
+        tasks: { type: object }
+      required: [outcome, tasks]
+  - id: join
+    depends_on: [run-tasks]
+    bash: |
+      printf '%s\n' $run-tasks.output

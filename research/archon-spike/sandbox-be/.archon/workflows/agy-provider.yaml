@@ -1,0 +1,20 @@
+name: agy-provider
+description: structured output from the agy plugin decides the branch
+nodes:
+  - id: judge
+    provider: agy
+    prompt: "Do not use tools. Is 17 a prime number? Answer via the JSON schema."
+    output_format:
+      type: object
+      properties:
+        outcome: { type: string, enum: [yes, no] }
+      required: [outcome]
+      additionalProperties: false
+  - id: yes-branch
+    depends_on: [judge]
+    when: "$judge.output.outcome == 'yes'"
+    bash: echo "agy said yes"
+  - id: no-branch
+    depends_on: [judge]
+    when: "$judge.output.outcome == 'no'"
+    bash: echo "agy said no"

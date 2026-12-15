@@ -1,0 +1,13 @@
+name: max-n
+description: loop that never approves must stop at max_iterations
+nodes:
+  - id: cycle
+    loop_group:
+      max_iterations: 2
+      until_bash: 'false'
+      nodes:
+        - id: pass
+          bash: echo pass
+  - id: after
+    depends_on: [cycle]
+    bash: echo should-not-run

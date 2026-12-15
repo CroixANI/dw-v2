@@ -1,0 +1,45 @@
+name: impl-review
+description: implement -> review, loop back on changes_requested (max 3), then bash
+provider: claude
+model: haiku
+nodes:
+  - id: cycle
+    loop_group:
+      max_iterations: 3
+      until_bash: 'o=$review.output.outcome; [ "$o" = approved ]'
+      nodes:
+        - id: implement
+          prompt: |
+            Create or edit greet.sh in the current directory so that `sh greet.sh Bob`
+            prints "hello Bob". Follow reviewer feedback below if there is any; if it is
+            empty, write the script WITHOUT any comment lines.
+            Reviewer feedback: $LOOP_PREV.review.output.feedback
+          output_format:
+            type: object
+            properties:
+              outcome: { type: string, enum: [done, blocked] }
+              summary: { type: string }
+            required: [outcome, summary]
+            additionalProperties: false
+        - id: review
+          depends_on: [implement]
+          context: fresh
+          allowed_tools: [Read, Bash]
+          prompt: |
+            Review greet.sh. Rules: `sh greet.sh Bob` prints "hello Bob", AND line 2 is
+            exactly "# reviewed-ok". If any rule fails, outcome=changes_requested and say
+            precisely what to change in feedback; otherwise outcome=approved, feedback="".
+            Do not edit files.
+          output_format:
+            type: object
+            properties:
+              outcome: { type: string, enum: [approved, changes_requested] }
+              feedback: { type: string }
+            required: [outcome, feedback]
+            additionalProperties: false
+  - id: finish
+    depends_on: [cycle]
+    bash: |
+      v=$cycle.output.outcome; echo "verdict=$v"
+      sh greet.sh Bob
+      cat greet.sh

@@ -1,0 +1,33 @@
+name: wait-for-grill
+description: pause on one node until the external Grill sends the finished spec
+nodes:
+  - id: grill
+    wait:
+      attention: "GRILL $ARGUMENTS"
+      form: message
+  - id: spec
+    depends_on: [grill]
+    runtime: bun
+    with:
+      raw: $grill.output.text
+    script: |
+      const d = JSON.parse(process.env.INPUTS_RAW);
+      if (!d.spec) throw new Error('grill answer has no spec');
+      console.log(JSON.stringify({ spec: d.spec }));
+    output_format:
+      type: object
+      properties: { spec: { type: string } }
+      required: [spec]
+  - id: confirm
+    depends_on: [spec]
+    wait:
+      attention: "Create the PR? Spec: $spec.output.spec"
+      form: approval
+  - id: rejected
+    depends_on: [confirm]
+    when: "$confirm.output.decision == 'reject'"
+    cancel: PR not approved
+  - id: create-pr
+    depends_on: [confirm]
+    when: "$confirm.output.decision == 'approve'"
+    bash: echo "would create PR now"

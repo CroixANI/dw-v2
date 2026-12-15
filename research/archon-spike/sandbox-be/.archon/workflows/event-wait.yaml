@@ -1,0 +1,11 @@
+name: event-wait
+description: pause until an external signal with a payload
+nodes:
+  - id: grill
+    wait:
+      event: grill.done
+      deadline_ms: 3600000
+  - id: use
+    depends_on: [grill]
+    bash: |
+      s=$grill.output.status; p=$grill.output.payload; echo "status=$s payload=$p"

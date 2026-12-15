@@ -1,0 +1,56 @@
+name: grill-only
+description: questions -> answers until ready, then start the build workflow with the spec
+provider: claude
+model: haiku
+nodes:
+  - id: grill
+    loop_group:
+      max_iterations: 4
+      until_bash: 'o=$ask.output.outcome; [ "$o" = ready ]'
+      nodes:
+        - id: ask
+          allowed_tools: []
+          prompt: |
+            You are collecting requirements for: $ARGUMENTS
+            Latest answers from the user (empty on the first turn): $LOOP_PREV.answers.output.text
+            If you lack answers, return outcome=need_answers with 2 short questions.
+            Once your questions have been answered, return outcome=ready, questions=[] and
+            a one-sentence spec.
+          output_format:
+            type: object
+            properties:
+              outcome: { type: string, enum: [need_answers, ready] }
+              questions:
+                type: array
+                items:
+                  type: object
+                  properties: { id: { type: string }, text: { type: string } }
+                  required: [id, text]
+                  additionalProperties: false
+              spec: { type: string }
+            required: [outcome, questions, spec]
+            additionalProperties: false
+        - id: answers
+          depends_on: [ask]
+          when: "$ask.output.outcome == 'need_answers'"
+          wait:
+            attention: "$ask.output.questions"
+            form: message
+  - id: start-build
+    depends_on: [grill]
+    runtime: bun
+    with:
+      spec: $grill.output.spec
+    script: |
+      const file = `${process.env.ARTIFACTS_DIR}/spec.md`;
+      await Bun.write(file, process.env.INPUTS_SPEC);
+      const p = Bun.spawnSync(['archon', 'workflow', 'run', 'build-from-spec', '--cwd', process.cwd(),
+        '--branch', `build/${process.env.WORKFLOW_ID.slice(0, 8)}`,
+        '--input-file', `spec=${file}`, '--detach', '--json', 'go']);
+      if (p.exitCode !== 0) throw new Error(p.stdout.toString() + p.stderr.toString());
+      const out = p.stdout.toString();
+      console.log(JSON.stringify({ buildRunId: JSON.parse(out.slice(out.indexOf('{'))).runId }));
+    output_format:
+      type: object
+      properties: { buildRunId: { type: string } }
+      required: [buildRunId]

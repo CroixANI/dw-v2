@@ -1,0 +1,22 @@
+name: build-from-spec
+description: starts from a finished spec; stand-in build, then yes/no before PR
+inputs:
+  spec: { required: true }
+nodes:
+  - id: build
+    runtime: bun
+    script: |
+      console.log(`building from spec: ${process.env.INPUTS_SPEC}`);
+  - id: confirm
+    depends_on: [build]
+    wait:
+      attention: "Create the PR? $build.output"
+      form: approval
+  - id: rejected
+    depends_on: [confirm]
+    when: "$confirm.output.decision == 'reject'"
+    cancel: PR not approved
+  - id: create-pr
+    depends_on: [confirm]
+    when: "$confirm.output.decision == 'approve'"
+    bash: echo "would create PR now"
